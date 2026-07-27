@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3桁数字 絞り込み円盤</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="app-header">
+      <div>
+        <h1>3桁数字 絞り込み円盤</h1>
+        <p>左クリック：削除　右クリック：確定</p>
+      </div>
+      <div class="toolbar" aria-label="操作">
+        <button id="undoButton" type="button" disabled>元に戻す</button>
+        <button id="resetButton" type="button" class="danger">リセット</button>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <div class="disk-panel">
+        <svg id="disk" viewBox="0 0 760 760" role="img" aria-label="1から5で構成される3桁数字の絞り込み円盤"></svg>
+        <div id="tooltip" class="tooltip" hidden></div>
+      </div>
+
+      <aside class="side-panel">
+        <section class="status-card">
+          <div class="status-title">残り候補</div>
+          <div id="candidateCount" class="candidate-count">125</div>
+          <div id="candidatePreview" class="candidate-preview">111〜555</div>
+        </section>
+
+        <section class="digit-card">
+          <h2>桁ごとの指定</h2>
+          <p class="help">数字セルも、左クリックで削除、右クリックで確定となる。</p>
+          <div id="digitTable" class="digit-table" role="grid" aria-label="桁ごとの数字指定"></div>
+        </section>
+
+        <section class="legend-card">
+          <div><span class="swatch available"></span>候補として残っている領域</div>
+          <div><span class="swatch eliminated"></span>除外済みの領域</div>
+          <div><span class="swatch partial"></span>一部だけ除外済みの領域</div>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
