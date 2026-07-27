@@ -1,52 +1,85 @@
 <!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>3桁数字 絞り込み円盤</title>
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3桁数字 絞り込み円盤</title>
+<style>
+:root{color-scheme:dark;--bg:#05070b;--panel:#111722;--line:#294b7b;--purple:#8e3bd1;--yellow:#ffd000;--blue:#3f8cff;--muted:#91a0b5;--dead:#202631;--live:#0b0e14;--selected:#2e6fd4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef4ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}.app{max-width:1500px;margin:auto;padding:20px}.header{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-bottom:16px}h1{font-size:clamp(22px,3vw,34px);margin:0 0 6px}.sub{margin:0;color:var(--muted)}button{font:inherit;color:inherit;background:#1a2432;border:1px solid #3b4a61;border-radius:9px;padding:9px 14px;cursor:pointer}button:hover{filter:brightness(1.15)}button:disabled{opacity:.45;cursor:default}.danger{border-color:#7a3540}.toolbar{display:flex;gap:8px}.workspace{display:grid;grid-template-columns:minmax(420px,1fr) minmax(330px,440px);gap:18px}.disk-wrap{position:relative;min-width:0}.disk{width:100%;height:auto;display:block;touch-action:none}.side{display:grid;gap:14px;align-content:start}.card{background:var(--panel);border:1px solid #29364a;border-radius:14px;padding:16px}.card h2{font-size:18px;margin:0 0 8px}.count{font-size:44px;font-weight:800;line-height:1}.preview{margin-top:8px;color:var(--muted);max-height:120px;overflow:auto;word-break:break-all}.help{color:var(--muted);font-size:14px;line-height:1.55;margin:4px 0 12px}.pattern{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:26px;font-weight:700;letter-spacing:2px;padding:10px 12px;background:#080c13;border:1px solid #33435b;border-radius:9px;text-align:center;margin-bottom:12px}.digit-row{display:grid;grid-template-columns:58px repeat(5,1fr);gap:7px;align-items:center;margin:8px 0}.digit-label{color:#c8d3e3;font-size:14px}.digit{padding:10px 0;font-weight:700}.digit.active{background:var(--selected);border-color:#78a9ff}.action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.exclude{border-color:#8a5660}.confirm{border-color:#5378ad}.wide{width:100%;margin-top:8px}.legend{display:grid;gap:8px;color:#cbd5e2;font-size:14px}.swatch{display:inline-block;width:18px;height:12px;margin-right:8px;border:1px solid #53627a;vertical-align:-1px}.swatch.live{background:var(--live)}.swatch.dead{background:var(--dead)}.swatch.partial{background:linear-gradient(90deg,var(--live) 50%,var(--dead) 50%)}.tooltip{position:fixed;z-index:5;pointer-events:none;background:#edf4ff;color:#0a1019;border-radius:6px;padding:5px 8px;font-weight:700;font-size:13px;box-shadow:0 4px 14px #0008}.history-list{margin:0;padding-left:22px;color:#b9c4d4;max-height:155px;overflow:auto;font-size:13px}.history-list li{margin:4px 0}.region{cursor:pointer}.region:hover{filter:brightness(1.7)}
+@media(max-width:900px){.workspace{grid-template-columns:1fr}.header{flex-direction:column}.toolbar{width:100%}.toolbar button{flex:1}.app{padding:12px}.digit-row{grid-template-columns:52px repeat(5,1fr)}}
+</style>
 </head>
 <body>
-  <main class="app-shell">
-    <header class="app-header">
-      <div>
-        <h1>3桁数字 絞り込み円盤</h1>
-        <p>左クリック：削除　右クリック：確定</p>
-      </div>
-      <div class="toolbar" aria-label="操作">
-        <button id="undoButton" type="button" disabled>元に戻す</button>
-        <button id="resetButton" type="button" class="danger">リセット</button>
-      </div>
-    </header>
+<main class="app">
+  <header class="header">
+    <div><h1>3桁数字 絞り込み円盤</h1><p class="sub">左クリック：除外　右クリック：確定（それ以外を除外）</p></div>
+    <div class="toolbar"><button id="undo" disabled>元に戻す</button><button id="reset" class="danger">リセット</button></div>
+  </header>
+  <section class="workspace">
+    <div class="disk-wrap"><svg id="disk" class="disk" viewBox="0 0 800 800" aria-label="数字絞り込み円盤"></svg><div id="tooltip" class="tooltip" hidden></div></div>
+    <aside class="side">
+      <section class="card"><h2>残り候補</h2><div id="count" class="count">125</div><div id="preview" class="preview"></div></section>
+      <section class="card">
+        <h2>組合せ指定</h2>
+        <p class="help">各桁で複数の数字を選択できる。未選択の桁は全数字を意味する。例：<strong>12-23-13</strong> は 121, 123, 131, 133, 221, 223, 231, 233 を表す。</p>
+        <div id="pattern" class="pattern">X-X-X</div>
+        <div id="digitTable"></div>
+        <div class="action-row"><button id="excludeSelection" class="exclude">選択範囲を除外</button><button id="confirmSelection" class="confirm">選択範囲を確定</button></div>
+        <button id="clearSelection" class="wide">選択だけクリア</button>
+      </section>
+      <section class="card"><h2>履歴（最大10件）</h2><ol id="history" class="history-list"><li>操作履歴なし</li></ol></section>
+      <section class="card legend"><div><span class="swatch live"></span>候補あり</div><div><span class="swatch dead"></span>除外済み</div><div><span class="swatch partial"></span>一部除外済み</div></section>
+    </aside>
+  </section>
+</main>
+<script>
+'use strict';
+const svg=document.getElementById('disk');
+const tooltip=document.getElementById('tooltip');
+const countEl=document.getElementById('count');
+const previewEl=document.getElementById('preview');
+const undoBtn=document.getElementById('undo');
+const historyEl=document.getElementById('history');
+const patternEl=document.getElementById('pattern');
+const NS='http://www.w3.org/2000/svg';
+const candidates=[];
+for(let a=1;a<=5;a++)for(let b=1;b<=5;b++)for(let c=1;c<=5;c++)candidates.push(String(a)+b+c);
+let alive=new Set(candidates);
+let history=[];
+const selected=[new Set(),new Set(),new Set()];
 
-    <section class="workspace">
-      <div class="disk-panel">
-        <svg id="disk" viewBox="0 0 760 760" role="img" aria-label="1から5で構成される3桁数字の絞り込み円盤"></svg>
-        <div id="tooltip" class="tooltip" hidden></div>
-      </div>
+function polar(r,deg){const rad=(deg-90)*Math.PI/180;return [400+r*Math.cos(rad),400+r*Math.sin(rad)]}
+function sectorPath(r0,r1,a0,a1){const [x1,y1]=polar(r1,a0),[x2,y2]=polar(r1,a1),[x3,y3]=polar(r0,a1),[x4,y4]=polar(r0,a0);const large=a1-a0>180?1:0;return `M${x1},${y1} A${r1},${r1} 0 ${large} 1 ${x2},${y2} L${x3},${y3} A${r0},${r0} 0 ${large} 0 ${x4},${y4} Z`}
+function makeRegion(prefix,r0,r1,index,total,color){const gap=.12;const a0=index*360/total+gap,a1=(index+1)*360/total-gap;const p=document.createElementNS(NS,'path');p.setAttribute('d',sectorPath(r0,r1,a0,a1));p.setAttribute('stroke',color);p.setAttribute('stroke-width','1.3');p.classList.add('region');p.dataset.prefix=prefix;p.addEventListener('click',e=>{e.preventDefault();applyPrefix(prefix,false)});p.addEventListener('contextmenu',e=>{e.preventDefault();applyPrefix(prefix,true)});p.addEventListener('pointermove',e=>showTooltip(e,prefix));p.addEventListener('pointerleave',()=>tooltip.hidden=true);svg.appendChild(p);return p}
+const regions=[];
+for(let a=1;a<=5;a++)regions.push(makeRegion(String(a),90,180,a-1,5,'#3f8cff'));
+let i=0;for(let a=1;a<=5;a++)for(let b=1;b<=5;b++)regions.push(makeRegion(`${a}${b}`,180,300,i++,25,'#ffd000'));
+i=0;for(let a=1;a<=5;a++)for(let b=1;b<=5;b++)for(let c=1;c<=5;c++)regions.push(makeRegion(`${a}${b}${c}`,300,397,i++,125,'#8e3bd1'));
+for(const r of [90,180,300,397]){const c=document.createElementNS(NS,'circle');c.setAttribute('cx','400');c.setAttribute('cy','400');c.setAttribute('r',r);c.setAttribute('fill','none');c.setAttribute('stroke','#193a68');c.setAttribute('stroke-width','2');svg.appendChild(c)}
 
-      <aside class="side-panel">
-        <section class="status-card">
-          <div class="status-title">残り候補</div>
-          <div id="candidateCount" class="candidate-count">125</div>
-          <div id="candidatePreview" class="candidate-preview">111〜555</div>
-        </section>
+function matchingPrefix(prefix){return candidates.filter(n=>n.startsWith(prefix))}
+function matchingSelection(){return candidates.filter(n=>[0,1,2].every(pos=>selected[pos].size===0||selected[pos].has(n[pos])))}
+function snapshot(label){history.push({alive:new Set(alive),label});if(history.length>10)history.shift()}
+function applyNumbers(numbers,confirm,label){snapshot(label);const set=new Set(numbers);if(confirm)alive=new Set([...alive].filter(n=>set.has(n)));else for(const n of set)alive.delete(n);render()}
+function applyPrefix(prefix,confirm){applyNumbers(matchingPrefix(prefix),confirm,`${prefix}${'X'.repeat(3-prefix.length)} を${confirm?'確定':'除外'}`)}
+function applySelection(confirm){const nums=matchingSelection();if(nums.length===125&&selected.every(s=>s.size===0)){alert('数字が選択されていないため、対象は全125件となる。');return}applyNumbers(nums,confirm,`${patternText()} を${confirm?'確定':'除外'}`)}
+function stateFor(prefix){const list=matchingPrefix(prefix);const n=list.reduce((sum,v)=>sum+(alive.has(v)?1:0),0);return n===0?'dead':n===list.length?'live':'partial'}
+function render(){for(const p of regions){const st=stateFor(p.dataset.prefix);p.setAttribute('fill',st==='dead'?'#202631':st==='partial'?'#172033':'#090c12');p.setAttribute('opacity',st==='dead'?'.62':'1')}
+ const arr=[...alive];countEl.textContent=arr.length;previewEl.textContent=arr.length?arr.join(', '):'候補なし';undoBtn.disabled=history.length===0;
+ historyEl.innerHTML=history.length?history.map(h=>`<li>${escapeHtml(h.label)}</li>`).reverse().join(''):'<li>操作履歴なし</li>';renderPattern()}
+function showTooltip(e,prefix){const list=matchingPrefix(prefix);const remain=list.filter(n=>alive.has(n)).length;tooltip.textContent=`${prefix}${'X'.repeat(3-prefix.length)}（${remain}/${list.length}件）`;tooltip.style.left=`${e.clientX+12}px`;tooltip.style.top=`${e.clientY+12}px`;tooltip.hidden=false}
+function patternText(){return selected.map(s=>s.size?[...s].sort().join(''):'X').join('-')}
+function renderPattern(){patternEl.textContent=patternText();document.querySelectorAll('.digit').forEach(b=>b.classList.toggle('active',selected[+b.dataset.pos].has(b.dataset.value)))}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
-        <section class="digit-card">
-          <h2>桁ごとの指定</h2>
-          <p class="help">数字セルも、左クリックで削除、右クリックで確定となる。</p>
-          <div id="digitTable" class="digit-table" role="grid" aria-label="桁ごとの数字指定"></div>
-        </section>
-
-        <section class="legend-card">
-          <div><span class="swatch available"></span>候補として残っている領域</div>
-          <div><span class="swatch eliminated"></span>除外済みの領域</div>
-          <div><span class="swatch partial"></span>一部だけ除外済みの領域</div>
-        </section>
-      </aside>
-    </section>
-  </main>
-
-  <script src="app.js"></script>
+const table=document.getElementById('digitTable');['百の位','十の位','一の位'].forEach((label,pos)=>{const row=document.createElement('div');row.className='digit-row';row.innerHTML=`<div class="digit-label">${label}</div>`;for(let n=1;n<=5;n++){const b=document.createElement('button');b.type='button';b.className='digit';b.textContent=n;b.dataset.pos=pos;b.dataset.value=String(n);b.addEventListener('click',()=>{const s=selected[pos];s.has(String(n))?s.delete(String(n)):s.add(String(n));renderPattern()});row.appendChild(b)}table.appendChild(row)});
+document.getElementById('excludeSelection').addEventListener('click',()=>applySelection(false));
+document.getElementById('confirmSelection').addEventListener('click',()=>applySelection(true));
+document.getElementById('clearSelection').addEventListener('click',()=>{selected.forEach(s=>s.clear());renderPattern()});
+undoBtn.addEventListener('click',()=>{const last=history.pop();if(last){alive=new Set(last.alive);render()}});
+document.getElementById('reset').addEventListener('click',()=>{if(alive.size===125&&history.length===0)return;snapshot('リセット前');alive=new Set(candidates);render()});
+render();
+</script>
 </body>
 </html>
